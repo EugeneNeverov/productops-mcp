@@ -165,15 +165,15 @@ export class RestJiraSource {
     session.spend(1);
     const raw: Json = await this.api.fields();
     const all: Json[] = Array.isArray(raw) ? raw : [];
+    // Sites in other languages translate field names ("Спринт", "Помечено"); custom fields keep the
+    // English name in untranslatedName, so match either.
+    const norm = (v: unknown) =>
+      String(v ?? '')
+        .trim()
+        .toLowerCase();
     const byName = (names: string[]) =>
       all
-        .filter((f) =>
-          names.includes(
-            String(f?.name ?? '')
-              .trim()
-              .toLowerCase(),
-          ),
-        )
+        .filter((f) => names.includes(norm(f?.untranslatedName)) || names.includes(norm(f?.name)))
         .map((f) => String(f.id));
     this.fieldIds = {
       sprint: all.find((f) => f?.schema?.custom === SPRINT_FIELD_TYPE)?.id,

@@ -10,6 +10,8 @@ export interface SearchRequest {
   jql: string;
   fields: string[];
   expand?: string;
+  /** Issue property keys to return with each issue, under `issue.properties`. */
+  properties?: string[];
   maxResults: number;
   nextPageToken?: string;
 }
@@ -33,4 +35,10 @@ export interface JiraApi {
   search(request: SearchRequest): Promise<Json>;
   /** GET /rest/api/3/issue/{key}/changelog */
   changelogPage(issueKey: string, startAt: number, maxResults: number): Promise<Json>;
+  /** GET /rest/api/3/issue/{key}/properties/{propertyKey}: `{ key, value }`, or null when unset. */
+  issueProperty(issueKey: string, propertyKey: string): Promise<Json | null>;
+  /** PUT /rest/api/3/issue/{key}/properties/{propertyKey}: creates or replaces the value. */
+  setIssueProperty(issueKey: string, propertyKey: string, value: unknown): Promise<void>;
+  /** GET /rest/api/3/issue/{key}?fields=summary,project: to check the issue exists and is visible. */
+  issue(issueKey: string): Promise<Json>;
 }

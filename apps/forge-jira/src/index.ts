@@ -2,6 +2,13 @@ import { ToolFailure } from '@productops-mcp/core';
 import { forgeJiraApi } from './jira/forgeApi';
 import { RestJiraSource } from './jira/restSource';
 import { blockers, cycleTime, listBoards, sprintHealth, type BoardInput } from './actions/sprint';
+import {
+  compareIssues,
+  rankIssues,
+  saveIssueScores,
+  type Method,
+  type ScopeInput,
+} from './actions/prioritize';
 
 /**
  * Forge function handlers for the Rovo actions (manifest.yml → modules.action). The same actions
@@ -25,7 +32,7 @@ function boardInput(p: Payload): BoardInput {
 }
 
 /** Errors go back to the model as data it can explain, never as a stack trace. */
-async function run<T>(tool: string, body: () => Promise<T>): Promise<T | { error: object }> {
+export async function run<T>(tool: string, body: () => Promise<T>): Promise<T | { error: object }> {
   try {
     return await body();
   } catch (e) {
@@ -65,7 +72,45 @@ export const analyzeCycleTimeAction = (p: Payload) =>
     cycleTime(source(), { ...boardInput(p), lastSprints: num(p.lastSprints), groupBy: p.groupBy }),
   );
 
-function num(v: unknown): number | undefined {
+function scopeInput(p: Payload): ScopeInput {
+  return {
+    projectKey: boardInput(p).projectKey,
+    jql: typeof p.jql === 'string' ? p.jql : undefined,
+    limit: num(p.limit),
+  };
+}
+
+export const calculateRiceAction = (p: Payload) =>
+  run('calculate_rice', () => rankIssues(forgeJiraApi(), 'RICE', scopeInput(p)));
+
+export const calculateWsjfAction = (p: Payload) =>
+  run('calculate_wsjf', () => rankIssues(forgeJiraApi(), 'WSJF', scopeInput(p)));
+
+export const compareInitiativesAction = (p: Payload) =>
+  run('compare_initiatives', () => compareIssues(forgeJiraApi(), { ...scopeInput(p), topN: num(p.topN) }));
+
+/**
+ * Rovo passes flat inputs, so RICE and WSJF fields come at the top level. Writes as the calling
+ * user: Jira's Edit issues permission decides whether it may.
+ */
+export const scoreIssueAction = (p: Payload) =>
+  run('score_issue', () =>
+    saveIssueScores(forgeJiraApi(), {
+      issueKey: p.issueKey ?? p.context?.jira?.issueKey,
+      rice: { reach: p.reach, impact: p.impact, confidence: p.confidence, effort: p.effort },
+      wsjf: {
+        businessValue: p.businessValue,
+        timeCriticality: p.timeCriticality,
+        riskReductionOpportunity: p.riskReductionOpportunity,
+        jobSize: p.jobSize,
+      },
+      clear: p.clear === 'RICE' || p.clear === 'WSJF' ? (p.clear as Method) : undefined,
+    }),
+  );
+
+export { handler as uiResolver } from './resolvers';
+
+export function num(v: unknown): number | undefined {
   if (v === undefined || v === null || v === '') return undefined;
   const n = Number(v);
   return Number.isFinite(n) ? n : undefined;
