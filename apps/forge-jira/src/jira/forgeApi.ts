@@ -9,14 +9,16 @@ type Requester = ReturnType<typeof api.asUser>;
  * Jira permissions (Rovo Chat, the issue panel and external MCP clients alike).
  */
 export function forgeJiraApi(requester: Requester = api.asUser()): JiraApi {
-  const call = async (path: Route, init?: { method: string; body: string }): Promise<Json> => {
+  const send = async (path: Route, init?: { method: string; body: string }) => {
     const res = await requester.requestJira(path, {
       ...(init ?? {}),
       headers: { Accept: 'application/json', ...(init ? { 'Content-Type': 'application/json' } : {}) },
     });
     if (!res.ok) throw failureFor(res.status, await safeText(res));
-    return res.json();
+    return res;
   };
+  const call = async (path: Route, init?: { method: string; body: string }): Promise<Json> =>
+    (await send(path, init)).json();
   const page = (startAt: number, maxResults: number) =>
     new URLSearchParams({ startAt: String(startAt), maxResults: String(maxResults) });
 
@@ -38,6 +40,24 @@ export function forgeJiraApi(requester: Requester = api.asUser()): JiraApi {
       call(route`/rest/api/3/search/jql`, { method: 'POST', body: JSON.stringify(request) }),
     changelogPage: (issueKey, startAt, maxResults) =>
       call(route`/rest/api/3/issue/${issueKey}/changelog?${page(startAt, maxResults)}`),
+    issueProperty: async (issueKey, propertyKey) => {
+      try {
+        return await call(route`/rest/api/3/issue/${issueKey}/properties/${propertyKey}`);
+      } catch (e) {
+        // An unset property is a 404 too; the caller checks the issue itself when it matters.
+        if (e instanceof ToolFailure && e.code === 'NOT_FOUND') return null;
+        throw e;
+      }
+    },
+    setIssueProperty: async (issueKey, propertyKey, value) => {
+      // 200 or 201 with an empty body: nothing to parse.
+      await send(route`/rest/api/3/issue/${issueKey}/properties/${propertyKey}`, {
+        method: 'PUT',
+        body: JSON.stringify(value),
+      });
+    },
+    issue: (issueKey) =>
+      call(route`/rest/api/3/issue/${issueKey}?${new URLSearchParams({ fields: 'summary,project' })}`),
   };
 }
 

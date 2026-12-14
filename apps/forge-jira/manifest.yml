@@ -3,18 +3,23 @@ modules:
   rovo:agent:
     - key: sprint-doctor
       name: Sprint Doctor
-      description: Checks sprint health, blockers and cycle time with numbers computed by code, then explains them.
+      description: Checks sprint health, blockers, cycle time and RICE/WSJF priorities with numbers computed by code, then explains them.
       prompt: resource:agent-assets;prompt.md
       conversationStarters:
         - How is the current sprint going?
         - What is blocking the sprint right now?
         - Did the last sprint go slower than usual?
+        - Which backlog items have the highest RICE score?
       followUpPrompt: Suggest one next question about this sprint, such as its blockers or cycle time.
       actions:
         - list-boards
         - assess-sprint-health
         - find-blockers
         - analyze-cycle-time
+        - calculate-rice
+        - calculate-wsjf
+        - compare-initiatives
+        - score-issue
   rovo:mcp:
     - key: productops-mcp
       name: ProductOps for Jira
@@ -23,6 +28,10 @@ modules:
         - assess-sprint-health
         - find-blockers
         - analyze-cycle-time
+        - calculate-rice
+        - calculate-wsjf
+        - compare-initiatives
+        - score-issue
   action:
     - key: list-boards
       name: List boards
@@ -122,6 +131,159 @@ modules:
           type: string
           required: false
           description: '"type" (default), "assignee" or "none".'
+    - key: calculate-rice
+      name: Calculate RICE
+      function: calculate-rice-fn
+      actionVerb: GET
+      description: >-
+        Ranks Jira issues by RICE = reach × impact × confidence / effort from the inputs stored on each issue.
+        Deterministic; ties break by lower effort, then key. Lists issues without inputs. Quote scores as returned.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Jira project key; open, not-done issues of the project are ranked. Give this or jql.
+        jql:
+          title: JQL
+          type: string
+          required: false
+          description: JQL for the issues to rank, such as "project = PAY AND sprint in futureSprints()".
+        limit:
+          title: Limit
+          type: integer
+          required: false
+          description: Most issues to read, 1 to 200 (default 200).
+    - key: calculate-wsjf
+      name: Calculate WSJF
+      function: calculate-wsjf-fn
+      actionVerb: GET
+      description: >-
+        Ranks Jira issues by WSJF = (business value + time criticality + risk reduction) / job size from the inputs
+        stored on each issue. Deterministic; ties break by smaller job size, then key.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Jira project key; open, not-done issues of the project are ranked. Give this or jql.
+        jql:
+          title: JQL
+          type: string
+          required: false
+          description: JQL for the issues to rank, such as "project = PAY AND sprint in futureSprints()".
+        limit:
+          title: Limit
+          type: integer
+          required: false
+          description: Most issues to read, 1 to 200 (default 200).
+    - key: compare-initiatives
+      name: Compare RICE and WSJF
+      function: compare-initiatives-fn
+      actionVerb: GET
+      description: >-
+        Ranks the same issues by RICE and WSJF and reports how far the methods agree (Kendall tau, top-N overlap),
+        the issues they disagree on and the inputs behind each disagreement.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Jira project key; open, not-done issues of the project are ranked. Give this or jql.
+        jql:
+          title: JQL
+          type: string
+          required: false
+          description: JQL for the issues to rank, such as "project = PAY AND sprint in futureSprints()".
+        limit:
+          title: Limit
+          type: integer
+          required: false
+          description: Most issues to read, 1 to 200 (default 200).
+        topN:
+          title: Top N
+          type: integer
+          required: false
+          description: How many top issues to compare, 1 to 50 (default 5).
+    - key: score-issue
+      name: Score an issue
+      function: score-issue-fn
+      actionVerb: UPDATE
+      description: >-
+        Saves RICE and/or WSJF inputs on one Jira issue and returns the computed scores. Give all four fields of a
+        method. Only call when the user gives the values; never invent them.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The issue to score, such as PAY-12.
+        reach:
+          title: Reach
+          type: number
+          required: false
+          description: RICE reach, people or events per quarter.
+        impact:
+          title: Impact
+          type: number
+          required: false
+          description: RICE impact, one of 0.25, 0.5, 1, 2, 3.
+        confidence:
+          title: Confidence
+          type: number
+          required: false
+          description: RICE confidence, 0 to 1 or a percentage such as 80.
+        effort:
+          title: Effort
+          type: number
+          required: false
+          description: RICE effort in person-months, above 0.
+        businessValue:
+          title: Business value
+          type: integer
+          required: false
+          description: WSJF business value, one of 1, 2, 3, 5, 8, 13, 20.
+        timeCriticality:
+          title: Time criticality
+          type: integer
+          required: false
+          description: WSJF time criticality, one of 1, 2, 3, 5, 8, 13, 20.
+        riskReductionOpportunity:
+          title: Risk reduction
+          type: integer
+          required: false
+          description: WSJF risk reduction or opportunity enablement, one of 1, 2, 3, 5, 8, 13, 20.
+        jobSize:
+          title: Job size
+          type: integer
+          required: false
+          description: WSJF job size, one of 1, 2, 3, 5, 8, 13, 20.
+  jira:entityProperty:
+    - key: productops-scores-index
+      entityType: issue
+      propertyKey: productops-scores
+      values:
+        - path: rice.score
+          type: number
+          searchAlias: productopsRice
+        - path: wsjf.score
+          type: number
+          searchAlias: productopsWsjf
+  jira:issuePanel:
+    - key: productops-panel
+      resource: panel
+      resolver:
+        function: ui-resolver-fn
+      render: native
+      title: ProductOps scores
+      icon: resource:icons;scores.svg
+  jira:projectPage:
+    - key: productops-sprint-report
+      resource: report
+      resolver:
+        function: ui-resolver-fn
+      render: native
+      title: Sprint health
   function:
     - key: list-boards-fn
       handler: index.listBoardsAction
@@ -131,12 +293,29 @@ modules:
       handler: index.findBlockersAction
     - key: analyze-cycle-time-fn
       handler: index.analyzeCycleTimeAction
+    - key: calculate-rice-fn
+      handler: index.calculateRiceAction
+    - key: calculate-wsjf-fn
+      handler: index.calculateWsjfAction
+    - key: compare-initiatives-fn
+      handler: index.compareInitiativesAction
+    - key: score-issue-fn
+      handler: index.scoreIssueAction
+    - key: ui-resolver-fn
+      handler: index.uiResolver
 resources:
   - key: agent-assets
     path: static/agent
+  - key: panel
+    path: src/frontend/panel.tsx
+  - key: report
+    path: src/frontend/report.tsx
+  - key: icons
+    path: static/icons
 permissions:
   scopes:
     - read:jira-work
+    - write:jira-work
     - read:jira-user
     - read:board-scope:jira-software
     - read:sprint:jira-software
