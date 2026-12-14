@@ -299,3 +299,53 @@ describe('panel model', () => {
     expect(model.errorText({ message: 'No.', hint: 'Try X.' })).toBe('No. Try X.');
   });
 });
+
+describe('simulateIssues', () => {
+  it('fits the RICE-ranked backlog into capacity and shows what a buffer pushes out', async () => {
+    const result = await p.simulateIssues(
+      api(),
+      'RICE',
+      { projectKey: 'PAY', capacity: 6, effortBuffer: 50 },
+      clock,
+    );
+    const [plan, buffered] = result.data.scenarios;
+    expect(plan!.included.map((i) => i.id)).toEqual(['PAY-20', 'PAY-21', 'PAY-22']);
+    expect(plan!.deferred.map((d) => [d.id, d.reason])).toEqual([
+      ['PAY-23', 'CAPACITY'],
+      ['PAY-25', 'CAPACITY'],
+    ]);
+    expect(plan!.included[0]).toMatchObject({ title: 'Saved cards', url: `${SITE}/browse/PAY-20` });
+    expect(buffered!.name).toBe('Effort +50%');
+    expect(buffered!.included.map((i) => i.id)).toEqual(['PAY-20', 'PAY-22', 'PAY-23']);
+    expect(result.data.diffVsFirst).toEqual([
+      { scenario: 'Effort +50%', added: ['PAY-23'], removed: ['PAY-21'] },
+    ]);
+    expect(result.summary).toMatch(/^Capacity 6 person-month\(s\), ranked by RICE\. Plan: 3 fit/);
+    expect(result.meta.tool).toBe('simulate_capacity');
+  });
+
+  it('ranks by WSJF but still needs a RICE effort', async () => {
+    const result = await p.simulateIssues(api(), 'WSJF', { projectKey: 'PAY', capacity: 3 }, clock);
+    expect(result.data.scenarios).toHaveLength(1);
+    expect(result.data.scenarios[0]!.included.map((i) => i.id)).toEqual(['PAY-22', 'PAY-20']);
+    expect(result.warnings.find((w) => w.code === 'NO_EFFORT')?.itemIds).toEqual(['PAY-23', 'PAY-25']);
+  });
+
+  it('validates capacity and the buffer', async () => {
+    await expect(p.simulateIssues(api(), 'RICE', { projectKey: 'PAY' })).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+    });
+    await expect(
+      p.simulateIssues(api(), 'RICE', { projectKey: 'PAY', capacity: 5, effortBuffer: 500 }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+  });
+
+  it('is reachable as a Rovo action with flat string inputs', async () => {
+    const result = (await handlers.simulateCapacityAction({
+      context: { jira: { projectKey: 'PAY' } },
+      capacity: '6',
+      method: 'RICE',
+    })) as { data: { scenarios: unknown[] } };
+    expect(result.data.scenarios).toHaveLength(1);
+  });
+});

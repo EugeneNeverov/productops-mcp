@@ -5,6 +5,7 @@ import { blockers, cycleTime, listBoards, sprintHealth, type BoardInput } from '
 import {
   compareIssues,
   rankIssues,
+  simulateIssues,
   saveIssueScores,
   type Method,
   type ScopeInput,
@@ -88,6 +89,15 @@ export const calculateWsjfAction = (p: Payload) =>
 
 export const compareInitiativesAction = (p: Payload) =>
   run('compare_initiatives', () => compareIssues(forgeJiraApi(), { ...scopeInput(p), topN: num(p.topN) }));
+
+export const simulateCapacityAction = (p: Payload) =>
+  run('simulate_capacity', () =>
+    simulateIssues(forgeJiraApi(), p.method === 'WSJF' || p.rankBy === 'WSJF' ? 'WSJF' : 'RICE', {
+      ...scopeInput(p),
+      capacity: num(p.capacity),
+      effortBuffer: num(p.effortBuffer),
+    }),
+  );
 
 /**
  * Rovo passes flat inputs, so RICE and WSJF fields come at the top level. Writes as the calling
