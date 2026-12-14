@@ -1,0 +1,159 @@
+# ProductOps for Jira (Codegeist 2026). `forge register` replaces app.id with your own app id.
+modules:
+  rovo:agent:
+    - key: sprint-doctor
+      name: Sprint Doctor
+      description: Checks sprint health, blockers and cycle time with numbers computed by code, then explains them.
+      prompt: resource:agent-assets;prompt.md
+      conversationStarters:
+        - How is the current sprint going?
+        - What is blocking the sprint right now?
+        - Did the last sprint go slower than usual?
+      followUpPrompt: Suggest one next question about this sprint, such as its blockers or cycle time.
+      actions:
+        - list-boards
+        - assess-sprint-health
+        - find-blockers
+        - analyze-cycle-time
+  rovo:mcp:
+    - key: productops-mcp
+      name: ProductOps for Jira
+      tools:
+        - list-boards
+        - assess-sprint-health
+        - find-blockers
+        - analyze-cycle-time
+  action:
+    - key: list-boards
+      name: List boards
+      function: list-boards-fn
+      actionVerb: GET
+      description: >-
+        Lists Jira projects the user can see and their boards with board ids and types (scrum, kanban).
+        Call it first when the user names a project but not a board.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Jira project key, such as PAY. Leave empty to list every project.
+    - key: assess-sprint-health
+      name: Assess sprint health
+      function: assess-sprint-health-fn
+      actionVerb: GET
+      description: >-
+        Sprint health computed by code: burndown lag, scope change, blockers, WIP, cycle-time regression,
+        estimation gaps, carry-over. Each check has a value, thresholds and evidence issues. Quote the numbers
+        as returned.
+      inputs:
+        boardId:
+          title: Board id
+          type: integer
+          required: false
+          description: Jira board id. Give this or projectKey.
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Jira project key; the first Scrum board of the project is used.
+        sprint:
+          title: Sprint
+          type: string
+          required: false
+          description: '"active" (default), "last_closed", or a numeric sprint id.'
+        baselineSprints:
+          title: Baseline sprints
+          type: integer
+          required: false
+          description: Closed sprints before this one used as the cycle-time baseline, 1 to 6 (default 3).
+    - key: find-blockers
+      name: Find blockers
+      function: find-blockers-fn
+      actionVerb: GET
+      description: >-
+        Not-done issues in a sprint that look blocked: flagged, blocked by an open issue link, stale in progress,
+        or in a Blocked status. Each comes with its signals and a severity (high, medium, low).
+      inputs:
+        boardId:
+          title: Board id
+          type: integer
+          required: false
+          description: Jira board id. Give this or projectKey.
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Jira project key; the first Scrum board of the project is used.
+        sprint:
+          title: Sprint
+          type: string
+          required: false
+          description: '"active" (default), "last_closed", or a numeric sprint id.'
+        staleDays:
+          title: Stale after (working days)
+          type: integer
+          required: false
+          description: In progress with no transition for this many working days counts as stale (default 3).
+    - key: analyze-cycle-time
+      name: Analyze cycle time
+      function: analyze-cycle-time-fn
+      actionVerb: GET
+      description: >-
+        Cycle time of completed issues over the last closed sprints, in working days: from the first move into
+        In Progress to the last move into Done. p50/p85/p95 overall and per group, time per status, outliers.
+      inputs:
+        boardId:
+          title: Board id
+          type: integer
+          required: false
+          description: Jira board id. Give this or projectKey.
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Jira project key; the first Scrum board of the project is used.
+        lastSprints:
+          title: Last sprints
+          type: integer
+          required: false
+          description: How many closed sprints to measure, 1 to 12 (default 3).
+        groupBy:
+          title: Group by
+          type: string
+          required: false
+          description: '"type" (default), "assignee" or "none".'
+  function:
+    - key: list-boards-fn
+      handler: index.listBoardsAction
+    - key: assess-sprint-health-fn
+      handler: index.assessSprintHealthAction
+    - key: find-blockers-fn
+      handler: index.findBlockersAction
+    - key: analyze-cycle-time-fn
+      handler: index.analyzeCycleTimeAction
+resources:
+  - key: agent-assets
+    path: static/agent
+permissions:
+  scopes:
+    - read:jira-work
+    - read:jira-user
+    - read:board-scope:jira-software
+    - read:sprint:jira-software
+    - read:project:jira
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  runtime:
+    name: nodejs24.x
+    architecture: arm64
+    memoryMB: 512
+  # Atlassian requires app.rovo for apps with rovo:mcp from 5 January 2027, but the current
+  # manifest schema (@forge/manifest 13.10.0, Forge CLI 16.1.0) still rejects it. Uncomment once
+  # `forge lint` accepts it:
+  # rovo:
+  #   tag: prodops
+  #   description: Sprint health, blockers and cycle time for Jira, computed by code
+  #   keywords:
+  #     - sprint-health
+  #     - blockers
+  #     - cycle-time
