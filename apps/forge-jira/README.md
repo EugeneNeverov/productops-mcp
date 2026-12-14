@@ -23,6 +23,7 @@ sanitized and flagged when it looks like instructions to a model.
 | `calculate-rice`       | Backlog ranked by RICE from the inputs stored on each issue             |
 | `calculate-wsjf`       | Backlog ranked by WSJF (modified Fibonacci scale)                       |
 | `compare-initiatives`  | RICE vs WSJF: Kendall tau, top-N overlap, strongest disagreements       |
+| `simulate-capacity`    | What fits into the team's capacity, with an optional estimate buffer    |
 | `score-issue`          | Saves one issue's RICE and/or WSJF inputs (the only action that writes) |
 
 The sprint actions take `boardId` or `projectKey`; the ranking actions take `projectKey` or `jql`
@@ -47,13 +48,13 @@ productopsWsjf > 0 ORDER BY productopsWsjf DESC
 manifest.yml           modules, scopes, runtime
 src/index.ts           Forge function handlers (errors returned as data for the agent)
 src/actions/sprint.ts  the four sprint tools on top of @productops-mcp/core
-src/actions/prioritize.ts RICE, WSJF, comparison and score storage
+src/actions/prioritize.ts RICE, WSJF, comparison, capacity and score storage
 src/resolvers/         backend for the UI Kit panel and page (issue and project come from the Forge context)
 src/frontend/          UI Kit components (panel.tsx, report.tsx) and their pure, tested model
 src/jira/restSource.ts Jira REST → WorkItem mapping (status categories, sprint history, links;
                        field lookup by untranslated name, so localized sites work)
 src/jira/forgeApi.ts   requestJira calls, every path built with `route`
-test/                  fake Jira site with REST response shapes; 38 tests
+test/                  fake Jira site with REST response shapes; 42 tests
 ```
 
 ## Develop
@@ -83,6 +84,8 @@ forge install --product jira --site <your-site>.atlassian.net
 Rovo agents need a site with Rovo. Free developer sites often lack Rovo Chat; use a Forge demo site.
 
 ### Try it
+
+The full walkthrough for judges is in [TESTING.md](TESTING.md).
 
 1. Rovo Chat → Sprint Doctor → "How is the current sprint going?"
 1. Open an issue → ProductOps scores panel → enter RICE inputs → Save. Then ask Sprint Doctor

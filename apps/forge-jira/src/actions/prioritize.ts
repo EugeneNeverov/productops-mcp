@@ -6,6 +6,7 @@ import {
   rank,
   riceScore,
   round,
+  simulateCapacity,
   ToolFailure,
   wsjfScore,
   type Warning,
@@ -451,5 +452,87 @@ export async function compareIssues(
     },
     warnings: [...warnings, ...session.allWarnings()],
     meta: { tool: 'compare_initiatives', computedAt: clock().toISOString(), jiraCalls: session.calls },
+  };
+}
+
+export interface CapacityScopeInput extends ScopeInput {
+  /** Capacity of the shared pool, in the same unit as RICE effort (person-months). */
+  capacity?: number | undefined;
+  /** Percent added to every effort in a second "buffer" scenario, e.g. 30 for estimates 30% too low. */
+  effortBuffer?: number | undefined;
+}
+
+/**
+ * Fits the backlog, ranked by RICE or WSJF, into one shared capacity pool and shows what a
+ * buffer on the estimates would push out. Effort comes from each issue's RICE effort.
+ */
+export async function simulateIssues(
+  api: JiraApi,
+  method: Method,
+  input: CapacityScopeInput,
+  clock: () => Date = () => new Date(),
+) {
+  const capacity = Number(input.capacity);
+  if (!Number.isFinite(capacity) || capacity <= 0 || capacity > 10000) {
+    throw new ToolFailure('VALIDATION_ERROR', 'capacity must be a number above 0, in person-months.', {
+      hint: 'For example 6 for three people over two months.',
+    });
+  }
+  const buffer = input.effortBuffer === undefined ? 0 : Number(input.effortBuffer);
+  if (!Number.isFinite(buffer) || buffer < 0 || buffer > 200) {
+    throw new ToolFailure('VALIDATION_ERROR', 'effortBuffer must be a percentage from 0 to 200.');
+  }
+  const session = new Session(MAX_CALLS);
+  const { scored, unscored, jql, truncated } = await loadScored(api, input, session);
+  const usable = scored.filter((s) => {
+    const i = s.initiative;
+    const ranked = method === 'RICE' ? i.reach !== undefined : i.businessValue !== undefined;
+    return ranked && i.effort !== undefined;
+  });
+  const skipped = scored.filter((s) => !usable.includes(s)).map((s) => s.initiative.id);
+  const warnings = scopeWarnings(unscored, truncated, method);
+  if (skipped.length > 0) {
+    warnings.push({
+      code: 'NO_EFFORT',
+      message: `${skipped.length} issue(s) lack ${method} inputs or a RICE effort, so they were left out of the plan.`,
+      itemIds: skipped,
+    });
+  }
+  const base = { forceInclude: [], forceExclude: [], capacityMultiplier: 1 };
+  const scenarios = [
+    { ...base, name: 'Plan', effortMultiplier: 1 },
+    ...(buffer > 0 ? [{ ...base, name: `Effort +${buffer}%`, effortMultiplier: 1 + buffer / 100 }] : []),
+  ];
+  const coreWarnings: Warning[] = [];
+  const result =
+    usable.length === 0
+      ? { scenarios: [], diffVsFirst: [] }
+      : simulateCapacity({
+          items: usable.map((s) => s.initiative),
+          rankBy: method,
+          capacity: [{ team: '*', amount: capacity }],
+          scenarios,
+          respectDependencies: false,
+          warn: (w) => coreWarnings.push(w),
+        });
+  const titles = new Map(usable.map((s) => [s.initiative.id, { title: s.initiative.title, url: s.url }]));
+  const withTitles = result.scenarios.map((s) => ({
+    ...s,
+    included: s.included.map((i) => ({ ...i, effort: round(i.effort, 2), ...titles.get(i.id) })),
+    deferred: s.deferred.map((d) => ({ ...d, ...titles.get(d.id) })),
+  }));
+  const lines = withTitles.map(
+    (s) =>
+      `${s.name}: ${s.includedCount} fit (${s.included.map((i) => i.id).join(', ') || 'none'}), ` +
+      `${s.deferredCount} deferred${s.deferred.length ? ` (${s.deferred.map((d) => d.id).join(', ')})` : ''}`,
+  );
+  return {
+    summary:
+      usable.length === 0
+        ? `No issue in scope has ${method} inputs and a RICE effort, so there is nothing to plan.`
+        : `Capacity ${capacity} person-month(s), ranked by ${method}. ${lines.join('. ')}.`,
+    data: { method, jql, capacity, scenarios: withTitles, diffVsFirst: result.diffVsFirst },
+    warnings: [...warnings, ...coreWarnings, ...session.allWarnings()],
+    meta: { tool: 'simulate_capacity', computedAt: clock().toISOString(), jiraCalls: session.calls },
   };
 }

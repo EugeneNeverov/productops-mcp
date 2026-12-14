@@ -19,6 +19,7 @@ modules:
         - calculate-rice
         - calculate-wsjf
         - compare-initiatives
+        - simulate-capacity
         - score-issue
   rovo:mcp:
     - key: productops-mcp
@@ -31,6 +32,7 @@ modules:
         - calculate-rice
         - calculate-wsjf
         - compare-initiatives
+        - simulate-capacity
         - score-issue
   action:
     - key: list-boards
@@ -205,6 +207,44 @@ modules:
           type: integer
           required: false
           description: How many top issues to compare, 1 to 50 (default 5).
+    - key: simulate-capacity
+      name: Simulate capacity
+      function: simulate-capacity-fn
+      actionVerb: GET
+      description: >-
+        Fits the ranked backlog into the team's capacity in person-months and lists what fits and what is deferred,
+        optionally with a second scenario where every estimate grows by a buffer. Uses each issue's RICE effort.
+      inputs:
+        capacity:
+          title: Capacity
+          type: number
+          required: true
+          description: Capacity of the team for the period, in person-months (the unit of RICE effort).
+        method:
+          title: Rank by
+          type: string
+          required: false
+          description: RICE (default) or WSJF.
+        effortBuffer:
+          title: Effort buffer
+          type: number
+          required: false
+          description: Percent added to every estimate in a second scenario, such as 30. Default 0, no second scenario.
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Jira project key; open, not-done issues of the project are planned. Give this or jql.
+        jql:
+          title: JQL
+          type: string
+          required: false
+          description: JQL for the issues to plan, such as "project = PAY AND sprint in futureSprints()".
+        limit:
+          title: Limit
+          type: integer
+          required: false
+          description: Most issues to read, 1 to 200 (default 200).
     - key: score-issue
       name: Score an issue
       function: score-issue-fn
@@ -299,6 +339,8 @@ modules:
       handler: index.calculateWsjfAction
     - key: compare-initiatives-fn
       handler: index.compareInitiativesAction
+    - key: simulate-capacity-fn
+      handler: index.simulateCapacityAction
     - key: score-issue-fn
       handler: index.scoreIssueAction
     - key: ui-resolver-fn
