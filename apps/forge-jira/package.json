@@ -1,0 +1,21 @@
+{
+  "name": "productops-forge-jira",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ProductOps for Jira: sprint health and prioritization as a Forge app (Rovo agent, Rovo MCP tools).",
+  "license": "Apache-2.0",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint:forge": "forge lint"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.0",
+    "@productops-mcp/core": "^0.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.0"
+  }
+}
