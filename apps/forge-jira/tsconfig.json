@@ -10,7 +10,6 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "skipLibCheck": true,
-    "noEmit": true,
     "jsx": "react-jsx"
   },
   "include": ["src", "test"]
