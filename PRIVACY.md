@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: 2026-11-18
+Last updated: 2026-12-16
 
 productops-mcp is open-source software that runs on your computer: the MCP servers `@productops-mcp/prioritization` and `@productops-mcp/jira`, the ProductOps plugin for Claude, and the Claude Desktop extensions. The author operates no service, collects no data, and receives nothing from the software.
 
@@ -24,6 +24,15 @@ Only on your computer, in `~/.productops` (or `$PRODUCTOPS_HOME`), readable only
 - To the **npm registry**, when `npx` installs the packages.
 - Tool results go to the AI client you connected the servers to (for example Claude). That client's privacy policy governs what happens to them.
 - Nothing is sent to the author or any other third party. There is no telemetry, analytics or advertising.
+
+## ProductOps for Jira (Forge app)
+
+ProductOps for Jira is a Forge app that runs on Atlassian's own platform, not on the author's servers. The author operates no backend for it and receives none of your data.
+
+- **What it reads:** boards, sprints, issues and their changelogs in your Jira site, through Jira's REST API with the permissions of the person using it (`asUser()`). It never sees more than that person can.
+- **What it stores:** only the RICE and WSJF inputs and scores you enter, saved on the issue itself as the `productops-scores` issue property. Anyone who can edit the issue can see or change them, and they are deleted with the issue. The app keeps no other storage.
+- **What it sends:** nothing outside Atlassian. The app declares no external network access (egress).
+- **Rovo and MCP:** when you ask the Sprint Doctor agent or call the app's tools from an MCP client through Atlassian's MCP endpoint, the tool results go to Rovo or to that client. Atlassian's privacy policy, and the client's own policy, govern what happens to them.
 
 ## Children
 
