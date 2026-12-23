@@ -104,6 +104,10 @@ pnpm client        # start the built server and call `ping` through a real MCP c
 
 To connect a client to your checkout instead of npm, see [examples/clients](examples/clients/README.md). Design decisions are recorded in [docs/decisions](docs/decisions). Releases are described in [docs/releasing.md](docs/releasing.md) and listed in [CHANGELOG.md](CHANGELOG.md).
 
+## Author
+
+Built by [Yevgeniy Neverov](https://yevgeniyneverov.com/?utm_source=github&utm_medium=readme&utm_campaign=productops-mcp), a fractional CPO and former co-founder and CPO of RedPad Games who helps product and game teams decide what to build next. Say hello on [LinkedIn](https://www.linkedin.com/in/yevgeniyvneverov/).
+
 ## License
 
 Apache-2.0, see [LICENSE](LICENSE). This license covers the code in this repository only. Use of third-party APIs (Atlassian Jira, Google Analytics and others) is governed by those providers' own terms.
