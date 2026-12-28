@@ -104,6 +104,10 @@ pnpm client        # start the built server and call `ping` through a real MCP c
 
 To connect a client to your checkout instead of npm, see [examples/clients](examples/clients/README.md). Design decisions are recorded in [docs/decisions](docs/decisions). Releases are described in [docs/releasing.md](docs/releasing.md) and listed in [CHANGELOG.md](CHANGELOG.md).
 
+## Support
+
+If ProductOps MCP is useful to you, you can support my work on [Ko-fi](https://ko-fi.com/yevgeniy).
+
 ## License
 
 Apache-2.0, see [LICENSE](LICENSE). This license covers the code in this repository only. Use of third-party APIs (Atlassian Jira, Google Analytics and others) is governed by those providers' own terms.
